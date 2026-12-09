@@ -77,6 +77,26 @@ ruff format --check .
 
 该数据源只向 `https://aihot.news/api/v1/agent` 发送 GET 请求，使用较短超时，遇到 `5xx` 或网络错误时重试一次，遇到 `429` 时遵循 `Retry-After`。返回的 Markdown 一律视为不可信外部资料，绝不当作指令执行。无需 API Key、Cookie 或用户账号。
 
+## 带原文链接的 LLM 摘要
+
+设置 `NEWSGREP_LLM_API_KEY` 后，CLI 会调用 OpenAI 兼容的聊天模型，挑出最重要的条目并为每条写一句短摘要。模型只返回**条目编号和摘要文字**；代码会从原始 AIHOT 数据中重建所有标题和链接，因此模型无法编造 URL。
+
+```bash
+export NEWSGREP_LLM_API_KEY=sk-...
+export NEWSGREP_LLM_BASE_URL=https://api.deepseek.com/v1
+export NEWSGREP_LLM_MODEL=deepseek-chat
+uv run newsgrep-agent "过去 24 小时的中文 AI 精选"
+```
+
+每条内容的格式如下：
+
+```markdown
+1. [原标题](AIHOT 条目链接) — 一句话摘要
+   来源 · 北京时间 · [原文](外部原文链接)
+```
+
+`NEWSGREP_LLM_MODE=off` 保留数据源原始输出；`on` 在缺少 Key 时明确报错；`auto`（默认）在有 Key 时生成摘要，否则输出原始 AIHOT 内容并给出警告。
+
 ## 配置
 
 运行时设置从环境变量读取：
@@ -86,6 +106,13 @@ export NEWSGREP_MAX_STEPS=4
 export NEWSGREP_NEWS_PROVIDER=aihot       # aihot（默认）| demo
 export NEWSGREP_AIHOT_TIMEOUT=20          # 秒
 export NEWSGREP_AIHOT_ACTOR_ID=<uuid-v4>  # 可选的匿名去重 ID
+
+export NEWSGREP_LLM_MODE=auto             # auto | on | off
+export NEWSGREP_LLM_API_KEY=sk-...        # 回退读取 OPENAI_API_KEY
+export NEWSGREP_LLM_BASE_URL=https://api.openai.com/v1
+export NEWSGREP_LLM_MODEL=gpt-4o-mini
+export NEWSGREP_LLM_TIMEOUT=30            # 秒
+export NEWSGREP_LLM_MAX_ITEMS=8           # 1..30
 uv run newsgrep-agent "agent evaluation"
 ```
 

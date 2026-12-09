@@ -11,6 +11,7 @@ from newsgrep_agent.agent.tools import default_tools
 from newsgrep_agent.config import ACTOR_ENV, Settings
 from newsgrep_agent.harness.runner import AgentRunner, MaxStepsExceededError
 from newsgrep_agent.harness.tool_executor import ToolExecutor
+from newsgrep_agent.summary import summarizer_from_settings
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,12 +36,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         settings = Settings.from_env()
         provider = args.provider or settings.news_provider
+        summarizer = summarizer_from_settings(settings)
 
         if provider == "aihot":
+            if summarizer is None and settings.llm_mode == "auto":
+                print(
+                    "warning: NEWSGREP_LLM_API_KEY not set; showing raw AIHOT output",
+                    file=sys.stderr,
+                )
             actor_environ = (
                 {ACTOR_ENV: settings.aihot_actor_id} if settings.aihot_actor_id else None
             )
-            agent: AIHotAgent | NewsGrepAgent = AIHotAgent()
+            agent: AIHotAgent | NewsGrepAgent = AIHotAgent(summarizer=summarizer)
             tools = default_tools(
                 "aihot",
                 timeout=settings.aihot_timeout,

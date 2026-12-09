@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Protocol, TypeAlias
 
 from newsgrep_agent.agent.prompts import SYSTEM_PROMPT, build_answer
+from newsgrep_agent.summary import Summarizer, SummaryError
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +83,9 @@ class AIHotAgent:
         (("24小时", "最新", "精选", "latest"), "aihot_latest"),
     )
 
+    def __init__(self, summarizer: Summarizer | None = None) -> None:
+        self._summarizer = summarizer
+
     @classmethod
     def select_tool(cls, task: str) -> str:
         """Map a natural-language task to one of the AIHOT tool names."""
@@ -104,4 +108,11 @@ class AIHotAgent:
             detail = observations[-1].content.strip() or "unknown error"
             return FinalAnswer(f"AIHOT news lookup failed: {detail}")
 
-        return FinalAnswer(build_answer(task, successful))
+        if self._summarizer is None:
+            return FinalAnswer(build_answer(task, successful))
+
+        try:
+            return FinalAnswer(self._summarizer(task, successful[0].content))
+        except SummaryError as exc:
+            fallback = build_answer(task, successful)
+            return FinalAnswer(f"> LLM 摘要不可用：{exc}\n\n以下为 AIHOT 原文：\n\n{fallback}")
