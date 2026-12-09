@@ -57,7 +57,7 @@ def test_cli_runs_offline_demo(
 ) -> None:
     monkeypatch.delenv("NEWSGREP_MAX_STEPS", raising=False)
 
-    exit_code = main(["artificial intelligence regulation"])
+    exit_code = main(["--provider", "demo", "artificial intelligence regulation"])
 
     captured = capsys.readouterr()
     assert exit_code == 0

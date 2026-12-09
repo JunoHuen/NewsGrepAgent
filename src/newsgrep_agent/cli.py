@@ -6,9 +6,9 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from newsgrep_agent.agent.core import NewsGrepAgent
+from newsgrep_agent.agent.core import AIHotAgent, NewsGrepAgent
 from newsgrep_agent.agent.tools import default_tools
-from newsgrep_agent.config import Settings
+from newsgrep_agent.config import ACTOR_ENV, Settings
 from newsgrep_agent.harness.runner import AgentRunner, MaxStepsExceededError
 from newsgrep_agent.harness.tool_executor import ToolExecutor
 
@@ -19,6 +19,12 @@ def build_parser() -> argparse.ArgumentParser:
         description="Run the NewsGrepAgent scaffold.",
     )
     parser.add_argument("query", nargs="+", help="News research task to run")
+    parser.add_argument(
+        "--provider",
+        choices=("demo", "aihot"),
+        default=None,
+        help="News provider (default: NEWSGREP_NEWS_PROVIDER or aihot)",
+    )
     return parser
 
 
@@ -28,9 +34,25 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         settings = Settings.from_env()
+        provider = args.provider or settings.news_provider
+
+        if provider == "aihot":
+            actor_environ = (
+                {ACTOR_ENV: settings.aihot_actor_id} if settings.aihot_actor_id else None
+            )
+            agent: AIHotAgent | NewsGrepAgent = AIHotAgent()
+            tools = default_tools(
+                "aihot",
+                timeout=settings.aihot_timeout,
+                environ=actor_environ,
+            )
+        else:
+            agent = NewsGrepAgent()
+            tools = default_tools("demo")
+
         runner = AgentRunner(
-            agent=NewsGrepAgent(),
-            tool_executor=ToolExecutor(default_tools()),
+            agent=agent,
+            tool_executor=ToolExecutor(tools),
             max_steps=settings.max_steps,
         )
         result = runner.run(task)
